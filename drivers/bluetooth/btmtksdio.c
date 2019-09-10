@@ -625,6 +625,9 @@ static int btmtksdio_close(struct hci_dev *hdev)
 	u32 status;
 	int err;
 
+	pm_runtime_put_noidle(bdev->dev);
+	pm_runtime_disable(bdev->dev);
+
 	sdio_claim_host(bdev->func);
 
 	/* Disable interrupt */
@@ -902,9 +905,6 @@ static int btmtksdio_shutdown(struct hci_dev *hdev)
 	err = mtk_hci_wmt_sync(hdev, &wmt_params);
 	if (err < 0)
 		bt_dev_err(hdev, "Failed to send wmt func ctrl (%d)", err);
-
-	pm_runtime_put_noidle(bdev->dev);
-	pm_runtime_disable(bdev->dev);
 
 	return 0;
 }
