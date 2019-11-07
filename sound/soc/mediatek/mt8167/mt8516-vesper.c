@@ -295,7 +295,6 @@ static const struct snd_kcontrol_new mt8516_vesper_soc_controls[] = {
 
 static struct adc_config vesper_config[] = {
 	{.name = "pcm186x.1-004a", .tdm_mask = 0x0f},
-	{.name = "pcm186x.1-004b", .tdm_mask = 0xf0},
 	{.name = "tlv320adc3101.1-0018", .tdm_mask = 0x30},
 };
 
@@ -303,14 +302,6 @@ static int tdmin_capture_startup(struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	int i, j;
-
-	for (i = 0; i < rtd->num_codecs; i++) {
-		if (rtd->codec_dais[i]->active) {
-			pr_notice("ycodec %d is active %d\n",
-				  i, rtd->codec_dais[i]->active);
-			return -EBUSY;
-		}
-	}
 
 	for (i = 0; i < rtd->num_codecs; i++) {
 		for (j = 0; j < ARRAY_SIZE(vesper_config); j++) {
@@ -361,11 +352,6 @@ static struct snd_soc_dai_link_component tdm_in_codecs[] = {
 	{.name = "tlv320adc3101.1-0018", .dai_name = "tlv320adc3101-aif" },
 };
 
-static struct snd_soc_dai_link_component tdm_in_6_1_codecs[] = {
-	{.name = "pcm186x.1-004a", .dai_name = "pcm1865-aif" },
-	{.name = "pcm186x.1-004b", .dai_name = "pcm1865-aif" },
-};
-
 /* Digital audio interface glue - connects codec <---> CPU */
 static struct snd_soc_dai_link mt8516_vesper_dais[] = {
 	/* Front End DAI links */
@@ -374,22 +360,6 @@ static struct snd_soc_dai_link mt8516_vesper_dais[] = {
 		.stream_name = "TDM_Capture",
 		.cpu_dai_name = "TDM_IN",
 		.codecs = tdm_in_codecs,
-		.num_codecs = 2,
-		.dai_fmt = SND_SOC_DAIFMT_DSP_B | SND_SOC_DAIFMT_NB_NF |
-				SND_SOC_DAIFMT_CBS_CFS,
-		.trigger = {
-			SND_SOC_DPCM_TRIGGER_POST,
-			SND_SOC_DPCM_TRIGGER_POST
-		},
-		.dynamic = 1,
-		.dpcm_capture = 1,
-		.ops = &tdmin_capture_ops,
-	},
-	{
-		.name = "TDM Capture 6.1",
-		.stream_name = "TDM_Capture_6_1",
-		.cpu_dai_name = "TDM_IN",
-		.codecs = tdm_in_6_1_codecs,
 		.num_codecs = 2,
 		.dai_fmt = SND_SOC_DAIFMT_DSP_B | SND_SOC_DAIFMT_NB_NF |
 				SND_SOC_DAIFMT_CBS_CFS,
