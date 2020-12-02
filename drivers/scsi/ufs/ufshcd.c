@@ -6029,8 +6029,7 @@ EXPORT_SYMBOL_GPL(ufshcd_err_handling_unprepare);
 
 static inline bool ufshcd_err_handling_should_stop(struct ufs_hba *hba)
 {
-	return (!hba->is_powered || hba->shutting_down ||
-		hba->ufshcd_state == UFSHCD_STATE_ERROR ||
+	return (!hba->is_powered || hba->ufshcd_state == UFSHCD_STATE_ERROR ||
 		(!(hba->saved_err || hba->saved_uic_err || hba->force_reset ||
 		   ufshcd_is_link_broken(hba))));
 }
@@ -9141,8 +9140,7 @@ int ufshcd_system_suspend(struct ufs_hba *hba)
 	ktime_t start = ktime_get();
 
 	down(&hba->host_sem);
-
-	if (!hba->is_powered)
+	if (!hba || !hba->is_powered)
 		return 0;
 
 	cancel_delayed_work_sync(&hba->rpm_dev_flush_recheck_work);
@@ -9193,6 +9191,11 @@ int ufshcd_system_resume(struct ufs_hba *hba)
 {
 	int ret = 0;
 	ktime_t start = ktime_get();
+
+	if (!hba) {
+		up(&hba->host_sem);
+		return -EINVAL;
+	}
 
 	if (!hba->is_powered || pm_runtime_suspended(hba->dev))
 		/*
@@ -9295,9 +9298,6 @@ int ufshcd_shutdown(struct ufs_hba *hba)
 	int ret = 0;
 
 	down(&hba->host_sem);
-	hba->shutting_down = true;
-	up(&hba->host_sem);
-
 	if (!hba->is_powered)
 		goto out;
 
@@ -9311,6 +9311,7 @@ out:
 	if (ret)
 		dev_err(hba->dev, "%s failed, err %d\n", __func__, ret);
 	hba->is_powered = false;
+	up(&hba->host_sem);
 	/* allow force shutdown even in case of errors */
 	return 0;
 }
