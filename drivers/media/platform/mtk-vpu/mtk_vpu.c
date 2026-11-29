@@ -534,15 +534,18 @@ static int load_requested_vpu(struct mtk_vpu *vpu,
 
 static int mtk_vpu_load_firmware(struct mtk_vpu_plat *vpu_plat)
 {
-	struct mtk_vpu *vpu = to_vpu(vpu_plat);
-	struct device *dev = vpu->dev;
+	struct mtk_vpu *vpu;
+	struct device *dev;
 	struct vpu_run *run;
 	int ret;
 
 	if (!vpu_plat) {
-		dev_err(dev, "VPU platform device is invalid\n");
+		pr_err("VPU platform device is invalid\n");
 		return -EINVAL;
 	}
+
+	vpu = to_vpu(vpu_plat);
+	dev = vpu->dev;
 
 	run = &vpu->run;
 
