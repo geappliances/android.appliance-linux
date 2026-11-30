@@ -431,12 +431,6 @@ static int mtk_dpi_power_on(struct mtk_dpi *dpi)
 		goto err_engine;
 	}
 
-	ret = clk_prepare_enable(dpi->tvd_clk);
-	if (ret) {
-		dev_err(dpi->dev, "Failed to enable tvd pll: %d\n", ret);
-		goto err_engine;
-	}
-
 	ret = clk_prepare_enable(dpi->pixel_clk);
 	if (ret) {
 		dev_err(dpi->dev, "Failed to enable pixel clock: %d\n", ret);
@@ -474,8 +468,6 @@ err_dpi_sel:
 err_vpll_dpix:
 	clk_disable_unprepare(dpi->pixel_clk);
 err_pixel:
-	clk_disable_unprepare(dpi->tvd_clk);
-err_engine:
 	clk_disable_unprepare(dpi->engine_clk);
 err_engine:
 	clk_disable_unprepare(dpi->dpi_sel_clk);
