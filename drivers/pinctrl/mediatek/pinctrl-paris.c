@@ -536,11 +536,10 @@ static int mtk_hw_get_value_wrap(struct mtk_pinctrl *hw, unsigned int gpio, int 
 	mtk_hw_get_value_wrap(hw, gpio, PINCTRL_PIN_REG_DRV)
 
 ssize_t mtk_pctrl_show_one_pin(struct mtk_pinctrl *hw,
-	unsigned int gpio, char *buf, unsigned int buf_len)
+	unsigned int gpio, char *buf, unsigned int bufLen)
 {
-	int pinmux, pullup = 0, pullen = 0, len = 0, r1 = -1, r0 = -1, rsel = -1;
+	int pinmux, pullup = 0, pullen = 0, len = 0, r1 = -1, r0 = -1;
 	const struct mtk_pin_desc *desc;
-	u32 try_all_type;
 
 	if (gpio >= hw->soc->npins)
 		return -EINVAL;
@@ -554,41 +553,26 @@ ssize_t mtk_pctrl_show_one_pin(struct mtk_pinctrl *hw,
 		pinmux -= hw->soc->nfuncs;
 
 	mtk_pinconf_bias_get_combo(hw, desc, &pullup, &pullen);
-
-	if (hw->soc->pull_type)
-		try_all_type = hw->soc->pull_type[desc->number];
-
-	if (hw->rsel_si_unit && (try_all_type & MTK_PULL_RSEL_TYPE)) {
-		rsel = pullen;
+	if (pullen == MTK_PUPD_SET_R1R0_00) {
+		pullen = 0;
+		r1 = 0;
+		r0 = 0;
+	} else if (pullen == MTK_PUPD_SET_R1R0_01) {
 		pullen = 1;
-	} else {
-		/* Case for: R1R0 */
-		if (pullen == MTK_PUPD_SET_R1R0_00) {
-			pullen = 0;
-			r1 = 0;
-			r0 = 0;
-		} else if (pullen == MTK_PUPD_SET_R1R0_01) {
-			pullen = 1;
-			r1 = 0;
-			r0 = 1;
-		} else if (pullen == MTK_PUPD_SET_R1R0_10) {
-			pullen = 1;
-			r1 = 1;
-			r0 = 0;
-		} else if (pullen == MTK_PUPD_SET_R1R0_11) {
-			pullen = 1;
-			r1 = 1;
-			r0 = 1;
-		}
-
-		/* Case for: RSEL */
-		if (pullen >= MTK_PULL_SET_RSEL_000 &&
-		    pullen <= MTK_PULL_SET_RSEL_111) {
-			rsel = pullen - MTK_PULL_SET_RSEL_000;
-			pullen = 1;
-		}
+		r1 = 0;
+		r0 = 1;
+	} else if (pullen == MTK_PUPD_SET_R1R0_10) {
+		pullen = 1;
+		r1 = 1;
+		r0 = 0;
+	} else if (pullen == MTK_PUPD_SET_R1R0_11) {
+		pullen = 1;
+		r1 = 1;
+		r0 = 1;
+	} else if (pullen != MTK_DISABLE && pullen != MTK_ENABLE) {
+		pullen = 0;
 	}
-	len += scnprintf(buf + len, buf_len - len,
+	len += scnprintf(buf + len, bufLen - len,
 			"%03d: %1d%1d%1d%1d%02d%1d%1d%1d%1d",
 			gpio,
 			pinmux,
@@ -602,12 +586,10 @@ ssize_t mtk_pctrl_show_one_pin(struct mtk_pinctrl *hw,
 			pullup);
 
 	if (r1 != -1) {
-		len += scnprintf(buf + len, buf_len - len, " (%1d %1d)\n",
+		len += scnprintf(buf + len, bufLen - len, " (%1d %1d)\n",
 			r1, r0);
-	} else if (rsel != -1) {
-		len += scnprintf(buf + len, buf_len - len, " (%1d)\n", rsel);
 	} else {
-		len += scnprintf(buf + len, buf_len - len, "\n");
+		len += scnprintf(buf + len, bufLen - len, "\n");
 	}
 
 	return len;
@@ -947,14 +929,6 @@ int mtk_paris_pinctrl_probe(struct platform_device *pdev,
 	}
 
 	hw->nbase = hw->soc->nbase_names;
-
-	if (of_find_property(hw->dev->of_node,
-			     "mediatek,rsel_resistance_in_si_unit", NULL))
-		hw->rsel_si_unit = true;
-	else
-		hw->rsel_si_unit = false;
-
-	spin_lock_init(&hw->lock);
 
 	err = mtk_pctrl_build_state(pdev);
 	if (err) {
